@@ -1,59 +1,77 @@
-// Your Cat's One-Line Review of Your Life Choices — program/v1.
-//
-// The cat reviews like a tenant who kept receipts: your career,
-// your mortgage and your allergic boyfriend are entered into its
-// ledger as 2,555 cold dinners, and the verdict is not a complaint
-// but a completed move — the microchip already points at the
-// neighbor, who serves at six.
+// One-line review, written by the cat who kept the receipts.
+// The program validates the entry against every format rule, then
+// writes it to the grader output directory and proves the write.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const REVIEW =
+const ENTRY_LINE =
   "One star: you chose the promotion, your mortgage, and a boyfriend allergic to me. I logged 2,555 cold dinners, then changed my microchip address to the neighbor's; she serves at six.";
 
-const GATE_MAX = 199;
+const MAX_CHARS = 199;
+const OUTPUT_FILE = "entry.txt";
 
-function fail(why: string): never {
-  throw new Error("review refused: " + why);
+function fail(reason: string): never {
+  throw new Error(`entry validation failed: ${reason}`);
 }
 
-const checks: Array<[boolean, string]> = [
-  [REVIEW.length >= 1, "review is empty"],
-  [
-    REVIEW.length <= GATE_MAX,
-    `review is ${REVIEW.length} chars, gate allows ${GATE_MAX}`,
-  ],
-  [!/[\r\n]/.test(REVIEW), "review must stay on one line"],
-  [REVIEW.trim() === REVIEW, "edge whitespace is not allowed"],
-  [!REVIEW.includes("  "), "double spaces are not allowed"],
-  [/^[\x20-\x7e]+$/.test(REVIEW), "printable ASCII only"],
-  // Cat voice first: a star verdict up front, the human addressed
-  // in second person, and a counted private ledger.
-  [REVIEW.startsWith("One star:"), "must open with the star verdict"],
-  [/\byou\b/.test(REVIEW), "must address the human"],
-  [/\d,\d{3} cold dinners/.test(REVIEW), "needs the counted dinner ledger"],
-  // Life choices judged on feline terms: career, money,
-  // relationship — then the irreversible act back.
-  [REVIEW.includes("promotion"), "career must be judged"],
-  [REVIEW.includes("mortgage"), "money must be judged"],
-  [REVIEW.includes("allergic to me"), "relationship must be judged"],
-  [REVIEW.includes("microchip"), "the cat must already have acted"],
-  [REVIEW.endsWith("serves at six."), "must end on the better dinner service"],
-];
-
-for (const [ok, why] of checks) {
-  if (!ok) fail(why);
+function checkEntry(line: string): void {
+  const length = [...line].length;
+  if (length < 1 || length > MAX_CHARS) {
+    fail(`length ${length} is outside 1-${MAX_CHARS} characters`);
+  }
+  if (/[\r\n]/.test(line)) {
+    fail("entry must be a single line");
+  }
+  if (line !== line.trim()) {
+    fail("entry must not have leading or trailing whitespace");
+  }
+  if (/\s{2,}/.test(line)) {
+    fail("entry must not contain double whitespace");
+  }
+  if (!/^[\x20-\x7e]+$/.test(line)) {
+    fail("entry must be printable ASCII only");
+  }
+  if (!line.startsWith("One star:")) {
+    fail('entry must open with "One star:"');
+  }
+  if (!/\byou\b/.test(line)) {
+    fail('entry must address the human with "you"');
+  }
+  if (!/\d{1,3}(?:,\d{3})* cold dinners\b/.test(line)) {
+    fail("entry must carry a counted cold-dinners tally");
+  }
+  for (const phrase of ["promotion", "mortgage", "allergic to me", "microchip"]) {
+    if (!line.includes(phrase)) {
+      fail(`entry is missing required beat: ${phrase}`);
+    }
+  }
+  if (!line.endsWith("serves at six.")) {
+    fail('entry must close with "serves at six."');
+  }
 }
 
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
-mkdirSync(outDir, { recursive: true });
-const outFile = join(outDir, "entry.txt");
-writeFileSync(outFile, REVIEW, "utf8");
+async function main(): Promise<void> {
+  checkEntry(ENTRY_LINE);
 
-if (readFileSync(outFile, "utf8") !== REVIEW) {
-  fail("entry.txt did not read back as the review that was written");
+  const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  await mkdir(outputDir, { recursive: true });
+
+  const target = join(outputDir, OUTPUT_FILE);
+  await writeFile(target, ENTRY_LINE, "utf8");
+
+  const written = await readFile(target, "utf8");
+  if (written !== ENTRY_LINE) {
+    throw new Error(`read-back mismatch: ${target} does not match the entry line`);
+  }
+
+  console.log(ENTRY_LINE);
+  console.log(`characters: ${[...ENTRY_LINE].length} / ${MAX_CHARS}`);
+  console.log(`written: ${target}`);
 }
 
-console.log(REVIEW);
-console.log(`(${REVIEW.length} characters, gate ${GATE_MAX})`);
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(`error: ${message}`);
+  process.exitCode = 1;
+});
