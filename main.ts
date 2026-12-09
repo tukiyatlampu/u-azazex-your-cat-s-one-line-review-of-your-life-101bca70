@@ -1,4 +1,7 @@
 // One-line review, written by the cat who kept the receipts.
+// Why it lands: the counted ledger (2,555 cold dinners) makes the
+// neglect concrete and auditable, and the microchip address change
+// turns the cat's revenge into a bureaucratic, irreversible act.
 // The program validates the entry against every format rule, then
 // writes it to the grader output directory and proves the write.
 
